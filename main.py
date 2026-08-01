@@ -1,37 +1,45 @@
-from fastapi import FastAPI,status,HTTPException
-from pydantic import BaseModel
+from fastapi import FastAPI,status,HTTPException,Request
+from fastapi.responses import JSONResponse
 
-app = FastAPI()
+app=FastAPI()
 
-# status code
-@app.post("/create_user",status_code=status.HTTP_201_CREATED)
-def create_user():
-    return {
-        "message":"User created"
-    }
-
-# custom responses
-@app.get("/get_user")
-def get_user():
-    return {
-        "status":"Success",
-        "message":"User Fetched",
-        "data":{
-            "name":"Bhoomika",
-            "age":22
+# custom Exception
+class UserNotFoundException(Exception):
+    def __init__(self,name:str):
+        self.name=name
+        
+# global exception handler     
+@app.exception_handler(UserNotFoundException)
+def user_not_found_handler(request:Request,exc:UserNotFoundException):
+    return JSONResponse(
+        status_code=404,
+        content={
+            "status":"error",
+            "message":f"User {exc.name} not found"
         }
-    }
+    )
     
-# error handling basics
-@app.get("/get_one_user/{user_id}")
-def get_user(user_id:int):
-    if user_id!=1:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User Not found"
-        )
+        
+@app.get("/get_user/{name}")
+def get_user(name:str):
+    if name!="Bhoomika":
+        raise UserNotFoundException(name)
+    
     return {
-        "id":1,
-        "name":"Bhoomika"
+        "name":name
     }
+
+#HTTPException
+# @app.get("/get_users/{user_id}")
+# def get_user(user_id:int):
+#     if user_id!=1:
+#         raise HTTPException(
+#             status_code=404,
+#             detail="User not found"
+#         )
+#     return {
+#         "id":1,
+#         "name":"Bhoomika"
+#     }
     
+
