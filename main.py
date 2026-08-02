@@ -1,28 +1,45 @@
-import sqlite3
-from fastapi import FastAPI
+from sqlalchemy import create_engine, Column, Integer, String
+from sqlalchemy.orm import sessionmaker, declarative_base,Session
+from fastapi import FastAPI,Depends
 
 app=FastAPI()
 
-# connect database
-conn=sqlite3.connect("test.db",check_same_thread=False)
+# use sqlite database for storing data
+DATABASE_URL="sqlite:///./test.db"
 
-# cursor sql query ko run karega
-cursor=conn.cursor()
+# engine ke through db connect karenge
+engine = create_engine(
+    DATABASE_URL,
+    connect_args={"check_same_thread": False}
+)
 
-# create table
-cursor.execute("""
-CREATE TABLE IF NOT EXISTS todos(
-        id INTEGER PRIMARY KEY,
-        title TEXT,
-        completed TEXT
-    )
-""")
+# session db me operation handle karenge
+SessionLocal=sessionmaker(bind=engine)
 
-# save the changes
-conn.commit()
+# models ke liye base class create karenge
+Base = declarative_base()
 
+# model created
+class Todo(Base):
+    __tablename__="todos"
+    
+    id= Column(Integer,primary_key=True,index=True)
+    title=Column(String)
+    completed=Column(String)
+    
+# table create karna database me
+Base.metadata.create_all(bind=engine)
+
+# dependency function to get db session
+def get_db():
+    db=SessionLocal() # new db session create karenge
+    try:
+        yield db # return api session
+    finally:
+        db.close() # request complete hone ke baad session close karenge
+        
 @app.get("/")
-def home():
+def home(db:Session=Depends(get_db)):
     return {
-        "message":"SQLite Connected fine"
+        "message":"DB connected fine"
     }
