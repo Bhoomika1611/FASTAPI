@@ -1,25 +1,28 @@
-from fastapi import FastAPI,Request
-import time
+import sqlite3
+from fastapi import FastAPI
 
 app=FastAPI()
 
-# @app.middleware("http")
-# async def my_middleware(request:Request,call_next):
-#     print("Request Received")
-    
-#     response=await call_next(request)
-    
-#     print("Response Sent")
-#     return response
+# connect database
+conn=sqlite3.connect("test.db",check_same_thread=False)
 
-@app.middleware("http")
-async def logging_middleware(request:Request,call_next):
-    start_time=time.time()
-    
-    response=await call_next(request)
-    
-    process_time=time.time()-start_time
-    
-    print(f"Path:{request.url.path} | Time:{process_time}")
-    
-    return response    
+# cursor sql query ko run karega
+cursor=conn.cursor()
+
+# create table
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS todos(
+        id INTEGER PRIMARY KEY,
+        title TEXT,
+        completed TEXT
+    )
+""")
+
+# save the changes
+conn.commit()
+
+@app.get("/")
+def home():
+    return {
+        "message":"SQLite Connected fine"
+    }
