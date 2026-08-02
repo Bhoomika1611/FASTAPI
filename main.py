@@ -1,6 +1,6 @@
 from sqlalchemy import create_engine, Column, Integer, String
 from sqlalchemy.orm import sessionmaker, declarative_base,Session
-from fastapi import FastAPI,Depends
+from fastapi import FastAPI,Depends,HTTPException
 
 app=FastAPI()
 
@@ -13,13 +13,13 @@ engine = create_engine(
     connect_args={"check_same_thread": False}
 )
 
-# session db me operation handle karenge
+# session (DB operation ke liye)
 SessionLocal=sessionmaker(bind=engine)
 
 # models ke liye base class create karenge
 Base = declarative_base()
 
-# model created
+# model created for table
 class Todo(Base):
     __tablename__="todos"
     
@@ -37,9 +37,67 @@ def get_db():
         yield db # return api session
     finally:
         db.close() # request complete hone ke baad session close karenge
-        
-@app.get("/")
-def home(db:Session=Depends(get_db)):
+
+# create API      
+@app.post("/create_todo")
+def create_todo(title:str,db:Session=Depends(get_db)):
+    todo=Todo(title=title,completed="False")
+    db.add(todo)
+    db.commit()
+    db.refresh(todo)
     return {
-        "message":"DB connected fine"
+        "message":"Todo Created",
+        "data":todo
+    }
+    
+# read all data
+@app.get("/get_todos")
+def get_todos(db:Session=Depends(get_db)):
+    todos=db.query(Todo).all()
+    return {
+        "Total":len(todos),
+        "data":todos
+    }
+    
+# read single data
+@app.get("/get_one_todo/{todo_id}")
+def get_one_todo(todo_id:int,db:Session=Depends(get_db)):
+    todo=db.query(Todo).filter(Todo.id==todo_id).first()
+    
+    if not todo:
+        raise HTTPException(status_code=404,detail="Todo not found")
+    
+    return todo
+
+# update data
+@app.put("/update_todo/{todo_id}")
+def update_todo(todo_id:int,title:str,db:Session=Depends(get_db)):
+    todo=db.query(Todo).filter(Todo.id==todo_id).first()
+    
+    if not todo:
+        raise HTTPException(status_code=404,detail="Todo not found")
+    
+    todo.title=title
+    
+    db.commit()
+    db.refresh(todo)
+    
+    return{
+        "message":"Todo Updated",
+        "data":todo
+    }
+    
+# delete data
+@app.delete("/delete_todo/{todo_id}")
+def delete_todo(todo_id:int,db:Session=Depends(get_db)):
+    todo=db.query(Todo).filter(Todo.id==todo_id).first()
+    
+    if not todo:
+        raise HTTPException(status_code=404,detail="Todo not found")
+    
+    db.delete(todo)
+    db.commit()
+    
+    return{
+        "message":"Todo Deleted"
     }
