@@ -1,96 +1,53 @@
-from fastapi import FastAPI, HTTPException,Depends
-# javascript object signature and encryption - ye ek standard hai json data ko securely sign up ya fr encrypt karne ke liye JWT ke through use hota hai.
-from jose import jwt,JWTError
-from fastapi.security import OAuth2PasswordBearer,OAuth2PasswordRequestForm
-from datetime import datetime, timedelta, timezone
-from passlib.context import CryptContext
+from fastapi import FastAPI,UploadFile,File,HTTPException
+from fastapi.staticfiles import StaticFiles
+import os
+import shutil #shutil is a built-in module of python jo file or folder operation ke liye use hota hai means aap file ko copy kar sakte ho, move kara sakte ho, delete kar sakte ho or archive kar sakte h.
 
 app=FastAPI()
 
-# JWT Config
-SECRET_KEY="mysecret"
-ALGORITHM="HS256" # encryption type algorithm jo secret key use karti hai 
-ACCESS_TOKEN_EXPIRE_MINUTES=30
+# step-1 : Ensure uploads folder exist
 
-# Password hashing setup
-pwd_context=CryptContext(schemes=["bcrypt"],deprecated="auto")
+UPLOAD_DIR="uploads"
+if not os.path.exists(UPLOAD_DIR):
+    os.makedirs(UPLOAD_DIR)
 
-# OauthSetup
-oauth2_schema=OAuth2PasswordBearer(tokenUrl="login")
+# step-2 : Static file setup
+# URL: HTTP://127.0.0.1:8080/files/<file_name>
+app.mount("/files",StaticFiles(directory=UPLOAD_DIR),name="files")
 
-# Dummy user DB
-fake_user_db={
-    "admin":{
-        "username":"admin",
-        "hashed_password":pwd_context.hash("1234")
-    }
-}
+# step-3 : upload file api
 
-# Hash Password
-def hash_password(password:str):
-    return pwd_context.hash(password)
-
-# verify password
-def verify_password(plain_password,hashed_password):
-    return pwd_context.verify(plain_password,hashed_password)
-
-
-
-# create token
-def create_token(data:dict):
-    to_encode=data.copy()
-    expire=datetime.now(timezone.utc)+timedelta(minutes=30)
-    to_encode.update({
-        "exp":expire
-    })
-    # for create token
-    token=jwt.encode(to_encode,SECRET_KEY,algorithm=ALGORITHM)
-    return token
-
-#Login api token Generate(OAuth2 Form)
-@app.post("/login")
-def login(form_data:OAuth2PasswordRequestForm=Depends()):
-    user=fake_user_db.get(form_data.username)
-    if not user or not verify_password(form_data.password,user["hashed_password"]):
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid username or password"
-        )
-    access_token=create_token({"sub":form_data.username})
+@app.post("/upload")
+def upload_file(file:UploadFile=File(...)):
+    filename=file.filename
+    file_path=os.path.join(UPLOAD_DIR,filename)
+    
+    if not filename:
+        raise HTTPException(status_code=400, detail="File not selected")
+    
+    with open(file_path,"wb") as buffer:
+        shutil.copyfileobj(file.file,buffer)
+        
+        return {
+            "message":"File uploaded successfully",
+            "filename":filename,
+            "file_url":f"http://127.0.0.1:8000/files/{filename}"
+        }
+        
+# Step-4 : Get file URL API
+@app.get("/files/{filename}")
+def get_file(filename:str):
+    file_path=os.path.join(UPLOAD_DIR,filename)
+    
+    if not os.path.exists(file_path):
+        raise HTTPException(status_code=404,detail="File not found")
     
     return {
-        "access_token":access_token,
-        "token_type":"bearer"
+        "file_url":f"http://127.0.0.1:8000/files/{filename}"
     }
-
     
-# token verify
-def verify_token(token:str=Depends(oauth2_schema)):
-    try:
-        payload=jwt.decode(token,SECRET_KEY,algorithms=[ALGORITHM])
-        username:str=payload.get("sub")
-        if username is None:
-            raise HTTPException(
-                status_code=401,
-                detail="Invalid token"
-            )
-        return username
-        
-    except jwt.JWTError:
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid token"
-        )
-        
-        
-# protected route
-
-@app.get("/secure")
-def protected_route(username:str=Depends(verify_token)):
+@app.get("/")
+def home():
     return {
-        "message":f"Hello {username}, you have access to this protected route!",
-        "user":username
+        "message":"file uploaded api running"
     }
-    
-
-    
