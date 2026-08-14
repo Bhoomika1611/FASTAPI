@@ -1,13 +1,18 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+# import os
+# from dotenv import load_dotenv
+from config import settings
 
 app=FastAPI()
 
-# Allowed Origin(frontend url ke liye)
+# load_dotenv()
 
-origins=[
-    "http://localhost:5173"
-]
+# Allowed Origin(frontend url ke liye)
+origins=settings.origins
+# SECRET_KEY=os.getenv("SECRET_KEY")
+# DB_URL=os.getenv("DB_URL")
+
 
 # CORS Middleware add kar rhe hai
 app.add_middleware(
