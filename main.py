@@ -1,37 +1,40 @@
+# # Python ke through web crawling
+
 # import requests
+# from bs4 import BeautifulSoup
 
-# # API call
-# response=requests.get("https://jsonplaceholder.typicode.com/posts/1")
+# url="http://example.com"
 
-# # saved response in the form of python dictionary or python list
-# data=response.json()
+# response=requests.get(url)
 
-# # get data using python
-# print(data[:2])
+# # html ko parse karne ke liye BeautifulSoup() ka use karte hai
+# soup=BeautifulSoup(response.text,"html.parser")
 
-from fastapi import FastAPI,HTTPException
+# print(soup.title.text)
+
+
+from fastapi import FastAPI
 import requests
+from bs4 import BeautifulSoup
 
 app=FastAPI()
 
-# get all data
-@app.get("/posts")
-def get_posts():
-    url="https://jsonplaceholder.typicode.com/posts"
-    response=requests.get(url)
-    return response.json()
-
-#get single post
-@app.get("/posts/{post_id}")
-def get_post(post_id:int):
-    url=f"https://jsonplaceholder.typicode.com/posts/{post_id}"
+@app.get("/news")
+def get_news():
+    url="https://indianexpress.com/"
+    
     response=requests.get(url)
     
-    if response.status_code!=200:
-        raise HTTPException(status_code=404,detail="Page not found")
+    soup=BeautifulSoup(response.text,"html.parser")
     
-    return response.json()
-
+    title=[]
     
+    for item in soup.find_all("a",class_="topblockNews__sidebarLink"):
+        title.append(item.text)
+        
+        return {
+            "news":title
+        }
+        
     
     
