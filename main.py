@@ -1,48 +1,46 @@
-# # Python ke through web crawling
-
-# import requests
-# from bs4 import BeautifulSoup
-
-# url="http://example.com"
-
-# response=requests.get(url)
-
-# # html ko parse karne ke liye BeautifulSoup() ka use karte hai
-# soup=BeautifulSoup(response.text,"html.parser")
-
-# print(soup.title.text)
-
-
 from fastapi import FastAPI
 import requests
 from bs4 import BeautifulSoup
+import time
 
 app=FastAPI()
 
+# Cache storage
+cache_data=[]
+last_fetch=0
+
 @app.get("/news")
-def get_news(page:int=1,limit:int=5):
-    url="https://news.ycombinator.com/"
+def get_news():
+    global cache_data,last_fetch
     
-    response=requests.get(url)
+    start=time.time()
     
-    soup=BeautifulSoup(response.text,"html.parser")
-    
-    title=[]
-    
-    for item in soup.find_all("span",class_="titleline"):
-        title.append(item.text)
+    if time.time()-last_fetch>60:
+        print("Fetching Fresh data")
         
-    # pagination logic
-    start=(page-1)*limit
-    end=start+limit
+        url="https://news.ycombinator.com/"
+    
+        response=requests.get(url)
+    
+        soup=BeautifulSoup(response.text,"html.parser")
+    
+        cache_data=[
+            item.text for item in soup.find_all("span",class_="titleline")
+        ]
+    
+        last_fetch=time.time()
+        
+    else:
+        print("Using Cache data")
+        
+    end=time.time()
+    time_taken=round(end-start,4)
+    print("Time Taken : ",time_taken)
     
     return {
-            "page":page,
-            "limit":limit,
-            "total":len(title),
-            "data":title[start:end]
-            
-        }
+        "time_taken":time_taken,
+        "data":cache_data[:5]
+    }
         
     
     
