@@ -20,8 +20,8 @@ from bs4 import BeautifulSoup
 app=FastAPI()
 
 @app.get("/news")
-def get_news():
-    url="https://indianexpress.com/"
+def get_news(page:int=1,limit:int=5):
+    url="https://news.ycombinator.com/"
     
     response=requests.get(url)
     
@@ -29,11 +29,19 @@ def get_news():
     
     title=[]
     
-    for item in soup.find_all("a",class_="topblockNews__sidebarLink"):
+    for item in soup.find_all("span",class_="titleline"):
         title.append(item.text)
         
-        return {
-            "news":title
+    # pagination logic
+    start=(page-1)*limit
+    end=start+limit
+    
+    return {
+            "page":page,
+            "limit":limit,
+            "total":len(title),
+            "data":title[start:end]
+            
         }
         
     
